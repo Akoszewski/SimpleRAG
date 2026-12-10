@@ -12,6 +12,8 @@ from pypdf import PdfReader
 
 from limits import ARTICLE_HTML_BYTES, PDF_BYTES, PDF_PAGES, SOURCE_TEXT_CHARS, URL_CHARS
 
+ARTICLE_USER_AGENT = "SimpleRAGBot/1.0 (https://aksolutions.com.pl/rag/)"
+
 
 def pdf_documents(upload):
     raw = upload.read(PDF_BYTES + 1)
@@ -83,15 +85,22 @@ def fetch_article(url):
         try:
             response = pool.request(
                 "GET", path, redirect=False, preload_content=False,
-                headers={"Host": f"[{host}]" if ":" in host else host, "Accept-Encoding": "identity"},
+                headers={
+                    "Host": f"[{host}]" if ":" in host else host,
+                    "User-Agent": ARTICLE_USER_AGENT,
+                    "Accept": "text/html, application/xhtml+xml",
+                    "Accept-Encoding": "identity",
+                },
             )
             if response.status in (301, 302, 303, 307, 308) and response.headers.get("Location"):
                 url = urljoin(url, response.headers["Location"])
                 if len(url) > URL_CHARS:
                     raise ValueError("The redirect URL is too long.")
                 continue
-            content_type = response.headers.get("Content-Type", "").split(";")[0].lower()
-            if response.status != 200 or content_type not in ("text/html", "application/xhtml+xml"):
+            if response.status != 200:
+                raise ValueError(f"The website returned HTTP {response.status} while fetching the article.")
+            content_type = response.headers.get("Content-Type", "").split(";")[0].strip().lower()
+            if content_type not in ("text/html", "application/xhtml+xml"):
                 raise ValueError("The URL did not return an HTML page.")
             if response.headers.get("Content-Encoding", "identity").lower() != "identity":
                 raise ValueError("The server returned an unsupported encoding.")
