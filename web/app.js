@@ -3,6 +3,7 @@ const $ = (id) => document.getElementById(id);
 const question = $("question");
 const pdf = $("pdf");
 const url = $("url");
+const splitMethod = $("split-method");
 const chunkSize = $("chunk-size");
 const chunkOverlap = $("chunk-overlap");
 const chunkReset = $("chunk-reset");
@@ -28,6 +29,12 @@ function updateControls() {
     !sources.length || !question.value.trim() || questionSize > questionLimit;
   $("add-pdf").disabled = adding || !settings || !pdf.files.length;
   $("add-url").disabled = adding || !settings || !url.value.trim();
+  $("preview-pdf").disabled = $("add-pdf").disabled;
+  $("preview-url").disabled = $("add-url").disabled;
+  for (const control of [splitMethod, chunkSize, chunkOverlap, chunkReset]) {
+    control.disabled = adding || !settings?.chunking;
+  }
+  pdf.disabled = url.disabled = adding;
 }
 
 function updateOverlapLimit() {
@@ -36,6 +43,7 @@ function updateOverlapLimit() {
 }
 
 function resetChunking() {
+  splitMethod.value = settings.chunking.defaultSplitMethod;
   for (const [field, bounds] of [[chunkSize, settings.chunking.chunkSize], [chunkOverlap, settings.chunking.chunkOverlap]]) {
     field.min = bounds.min;
     field.max = bounds.max;
@@ -44,6 +52,7 @@ function resetChunking() {
   }
   updateOverlapLimit();
   chunkReset.disabled = false;
+  $("chunk-preview").hidden = true;
 }
 
 async function refreshQuota() {
@@ -105,7 +114,30 @@ function showStatus(id, message, error = false) {
   element.textContent = message;
 }
 
-async function addSource(event, field, value) {
+function renderPreview(result) {
+  let summary = `${format.format(result.count)} chunks. Showing the first ${result.examples.length}.`;
+  if (result.examples.some((example) => example.overlap)) summary += " Overlap is highlighted.";
+  if (result.truncated) {
+    summary += ` Only the first ${format.format(settings.limits.sourceTextChars)} characters of the article are included.`;
+  }
+  $("preview-summary").textContent = summary;
+  $("preview-chunks").replaceChildren(...result.examples.map((example) => {
+    const item = document.createElement("li");
+    const snippet = document.createElement("pre");
+    if (example.page) item.append(`Page ${example.page}`);
+    if (example.overlap) {
+      const mark = document.createElement("mark");
+      mark.textContent = example.overlap;
+      snippet.append(mark);
+    }
+    snippet.append(example.text);
+    item.append(snippet);
+    return item;
+  }));
+  $("chunk-preview").hidden = false;
+}
+
+async function submitSource(event, field, value) {
   event.preventDefault();
   if (adding || !settings || !value) return;
   if (!chunkSize.reportValidity() || !chunkOverlap.reportValidity()) return;
@@ -118,20 +150,29 @@ async function addSource(event, field, value) {
     showStatus("source-status", "The URL is too long.", true);
     return;
   }
+  const preview = event.submitter?.value === "preview";
+  const body = new FormData();
+  body.append(field, value);
+  if (!chunkSize.disabled) {
+    body.append("splitMethod", splitMethod.value);
+    body.append("chunkSize", chunkSize.value);
+    body.append("chunkOverlap", chunkOverlap.value);
+  }
+  if (preview) body.append("action", "preview");
   adding = true;
   updateControls();
-  showStatus("source-status", "Adding source…");
+  $("chunk-preview").hidden = true;
+  showStatus("source-status", preview ? "Preparing preview…" : "Adding source…");
   try {
-    const body = new FormData();
-    body.append(field, value);
-    if (!chunkSize.disabled) {
-      body.append("chunkSize", chunkSize.value);
-      body.append("chunkOverlap", chunkOverlap.value);
-    }
     const result = await request("sources", { method: "POST", body });
-    await refreshSources();
-    event.target.reset();
-    showStatus("source-status", result.message);
+    if (preview) {
+      showStatus("source-status", "");
+      renderPreview(result);
+    } else {
+      await refreshSources();
+      event.target.reset();
+      showStatus("source-status", result.message);
+    }
   } catch (error) {
     showStatus("source-status", error.message, true);
   } finally {
@@ -140,8 +181,8 @@ async function addSource(event, field, value) {
   }
 }
 
-$("pdf-form").addEventListener("submit", (event) => addSource(event, "pdf", pdf.files[0]));
-$("url-form").addEventListener("submit", (event) => addSource(event, "url", url.value.trim()));
+$("pdf-form").addEventListener("submit", (event) => submitSource(event, "pdf", pdf.files[0]));
+$("url-form").addEventListener("submit", (event) => submitSource(event, "url", url.value.trim()));
 $("question-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   if ($("ask").disabled) return;
@@ -171,6 +212,9 @@ chunkSize.addEventListener("input", updateOverlapLimit);
 chunkReset.addEventListener("click", resetChunking);
 pdf.addEventListener("change", updateControls);
 url.addEventListener("input", updateControls);
+for (const field of [pdf, url, splitMethod, chunkSize, chunkOverlap]) {
+  field.addEventListener("input", () => { $("chunk-preview").hidden = true; });
+}
 window.addEventListener("focus", refreshQuota);
 setInterval(refreshQuota, 3000);
 refreshQuota();

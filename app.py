@@ -9,17 +9,17 @@ from fastembed import TextEmbedding
 from flask import Flask, jsonify, request
 from langchain_core.embeddings import Embeddings
 from langchain_qdrant import QdrantVectorStore
-from langchain_text_splitters import RecursiveCharacterTextSplitter
 from openai import OpenAIError
 from qdrant_client import QdrantClient, models
 from qdrant_client.http.exceptions import UnexpectedResponse
 from werkzeug.exceptions import HTTPException
 
+from chunking import split_source
 from ingest import article_documents, pdf_documents
 from limits import (
-    CHUNK_OVERLAP, CHUNK_SIZE, MAX_OVERLAP_DIVISOR,
-    INPUT_FRAMING_TOKENS, INPUT_TOKENS, PDF_BYTES, QUESTION_BODY_BYTES, QUESTION_CHARS,
-    RETRIEVED_CHUNKS, SOURCE_BODY_BYTES, SOURCES_PER_WORKSPACE, SOURCE_TEXT_CHARS, URL_CHARS,
+    CHUNK_OVERLAP, CHUNK_SIZE, DEFAULT_SPLIT_METHOD, INPUT_FRAMING_TOKENS, INPUT_TOKENS,
+    MAX_OVERLAP_DIVISOR, PDF_BYTES, PREVIEW_CHUNKS, QUESTION_BODY_BYTES, QUESTION_CHARS,
+    RETRIEVED_CHUNKS, SOURCE_BODY_BYTES, SOURCES_PER_WORKSPACE, SOURCE_TEXT_CHARS, SPLIT_METHODS, URL_CHARS,
 )
 from model import INSTRUCTIONS, MODEL, generate_answer, model_client
 from quota import quota
@@ -103,7 +103,8 @@ def get_quota():
     return jsonify(
         **quota()[0], model=MODEL, configured=model_client() is not None,
         chunking={"chunkSize": CHUNK_SIZE, "chunkOverlap": CHUNK_OVERLAP,
-                  "maxOverlapDivisor": MAX_OVERLAP_DIVISOR},
+                  "maxOverlapDivisor": MAX_OVERLAP_DIVISOR,
+                  "splitMethods": SPLIT_METHODS, "defaultSplitMethod": DEFAULT_SPLIT_METHOD},
         limits={"questionChars": QUESTION_CHARS, "pdfBytes": PDF_BYTES,
                 "sourceTextChars": SOURCE_TEXT_CHARS, "urlChars": URL_CHARS},
     )
@@ -139,6 +140,12 @@ def add_source():
     url = request.form.get("url", "").strip()
     if bool(upload) == bool(url) or len(url) > URL_CHARS:
         return error("Choose one PDF or enter an article URL.")
+    method = request.form.get("splitMethod", DEFAULT_SPLIT_METHOD)
+    if method not in SPLIT_METHODS:
+        return error("Choose a supported split method.")
+    action = request.form.get("action", "add")
+    if action not in ("add", "preview"):
+        return error("Choose a supported source action.")
     try:
         chunk_size = int(request.form.get("chunkSize", CHUNK_SIZE["default"]))
         chunk_overlap = int(request.form.get("chunkOverlap", CHUNK_OVERLAP["default"]))
@@ -153,6 +160,16 @@ def add_source():
         documents = pdf_documents(upload) if upload else article_documents(url)
     except ValueError as exc:
         return error(str(exc))
+    if action == "preview":
+        chunks = split_source(documents, chunk_size, chunk_overlap, method)
+        examples = []
+        for chunk in chunks[:PREVIEW_CHUNKS]:
+            overlap = chunk.metadata["overlap_chars"]
+            examples.append({
+                "overlap": chunk.page_content[:overlap], "text": chunk.page_content[overlap:],
+                "page": chunk.metadata.get("page"),
+            })
+        return jsonify(count=len(chunks), examples=examples, truncated=bool(documents[0].metadata.get("truncated")))
     store = vector_store()
     digest = hashlib.sha256(json.dumps(
         [(doc.page_content, doc.metadata.get("url")) for doc in documents], ensure_ascii=False
@@ -164,9 +181,7 @@ def add_source():
     count = store.client.count(COLLECTION, count_filter=scope_filter(workspace, first=True))
     if count.count >= SOURCES_PER_WORKSPACE:
         return error(f"You can add up to {SOURCES_PER_WORKSPACE} sources.", 409)
-    chunks = RecursiveCharacterTextSplitter(
-        chunk_size=chunk_size, chunk_overlap=chunk_overlap,
-    ).split_documents(documents)
+    chunks = split_source(documents, chunk_size, chunk_overlap, method)
     for index, chunk in enumerate(chunks):
         chunk.metadata.update(workspace=workspace, source_id=source_id, first=index == 0)
     ids = [str(uuid.uuid5(uuid.UUID(source_id), str(index))) for index in range(len(chunks))]

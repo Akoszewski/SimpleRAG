@@ -16,3 +16,6 @@ OUTPUT_TOKENS = 1024
 CHUNK_SIZE = {"min": 100, "max": 800, "default": 500}
 CHUNK_OVERLAP = {"min": 0, "max": 200, "default": 80}
 MAX_OVERLAP_DIVISOR = 2
+SPLIT_METHODS = ("paragraphs", "sentences", "fixed")
+DEFAULT_SPLIT_METHOD = "paragraphs"
+PREVIEW_CHUNKS = 4

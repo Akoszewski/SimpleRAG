@@ -35,13 +35,22 @@ button:disabled { cursor: default; opacity: .55; }
   margin-bottom: 12px; border-bottom: 1px solid var(--line); font-size: .85rem;
 }
 .chunking label { display: grid; gap: 3px; font-weight: 650; }
-.chunking input {
-  width: 7em; min-height: 34px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 0;
-  background: white; font-family: ui-monospace, monospace;
+.chunking input, .chunking select {
+  min-height: 34px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 0;
+  background: white; color: inherit; font: inherit;
 }
+.chunking input { width: 7em; font-family: ui-monospace, monospace; }
 #chunk-reset { min-height: 34px; }
 .form-footer { display: flex; justify-content: space-between; align-items: center; margin-top: 7px; }
-.source-form { display: grid; grid-template-columns: 105px minmax(0, 1fr) 100px; gap: 8px; align-items: center; margin-bottom: 8px; }
+.source-form { display: grid; grid-template-columns: 105px minmax(0, 1fr) auto; gap: 8px; align-items: center; margin-bottom: 8px; }
+.source-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.chunk-preview { margin-top: 12px; font-size: .85rem; }
+.chunk-preview ol { padding-left: 24px; }
+.chunk-preview pre {
+  white-space: pre-wrap; overflow-wrap: anywhere; padding: 8px; margin: 4px 0 8px;
+  border: 1px solid var(--line); background: white; font: inherit;
+}
+.chunk-preview mark { background: #e3e3a8; color: inherit; }
 .source-form label, .source-form button, input[type="file"] { font-size: .85rem; }
 input[type="file"] { min-width: 0; width: 100%; }
 #answer { white-space: pre-wrap; overflow-wrap: anywhere; min-height: 3em; margin: 0; }
@@ -54,6 +63,5 @@ a { color: inherit; }
 @media (max-width: 480px) {
   main { margin-top: 27px; }
   header { gap: 12px; }
-  .source-form { grid-template-columns: minmax(0, 1fr) 94px; }
-  .source-form label { grid-column: 1 / -1; }
+  .source-form { grid-template-columns: minmax(0, 1fr); }
 }
