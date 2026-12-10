@@ -6,7 +6,7 @@ from openai import OpenAI
 
 from limits import OUTPUT_TOKENS
 
-MODEL = os.environ.get("LLM_MODEL", "gpt-5.6-luna")
+MODEL = os.environ.get("LLM_MODEL", "gpt-6-luna")
 RESPONSES_URL = os.environ.get("LLM_RESPONSES_URL", "https://api.openai.com/v1/responses")
 INSTRUCTIONS = (
     "Answer in the language of the user’s question using only the supplied excerpts. "
