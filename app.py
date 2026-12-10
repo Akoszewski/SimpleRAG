@@ -87,14 +87,14 @@ def no_cache(response):
 @app.errorhandler(HTTPException)
 def http_error(exc):
     if exc.code == 413:
-        return error("Żądanie przekracza dozwolony rozmiar.", 413)
-    return error("Nieprawidłowe żądanie.", exc.code)
+        return error("The request is too large.", 413)
+    return error("Invalid request.", exc.code)
 
 
 @app.errorhandler(Exception)
 def internal_error(exc):
     app.logger.error("RAG request failed: %s", type(exc).__name__)
-    return error("Usługa jest chwilowo niedostępna.", 503)
+    return error("The service is temporarily unavailable.", 503)
 
 
 @app.get("/api/quota")
@@ -131,11 +131,11 @@ def get_sources():
 def add_source():
     workspace = workspace_id()
     if not workspace:
-        return error("Odśwież stronę, aby rozpocząć sesję.")
+        return error("Refresh the page to start a session.")
     upload = request.files.get("pdf")
     url = request.form.get("url", "").strip()
     if bool(upload) == bool(url) or len(url) > URL_CHARS:
-        return error("Wybierz jeden PDF albo podaj adres artykułu.")
+        return error("Choose one PDF or enter an article URL.")
     try:
         documents = pdf_documents(upload) if upload else article_documents(url)
     except ValueError as exc:
@@ -147,20 +147,20 @@ def add_source():
     source_id = uuid.uuid5(uuid.UUID(workspace), digest).hex
     existing = store.client.count(COLLECTION, count_filter=scope_filter(workspace, source_id=source_id))
     if existing.count:
-        return jsonify(message="To źródło jest już w zestawie.")
+        return jsonify(message="This source has already been added.")
     count = store.client.count(COLLECTION, count_filter=scope_filter(workspace, first=True))
     if count.count >= SOURCES_PER_WORKSPACE:
-        return error(f"Zestaw może zawierać maksymalnie {SOURCES_PER_WORKSPACE} źródeł.", 409)
+        return error(f"You can add up to {SOURCES_PER_WORKSPACE} sources.", 409)
     chunks = RecursiveCharacterTextSplitter(chunk_size=500, chunk_overlap=80).split_documents(documents)
     for index, chunk in enumerate(chunks):
         chunk.metadata.update(workspace=workspace, source_id=source_id, first=index == 0)
     ids = [str(uuid.uuid5(uuid.UUID(source_id), str(index))) for index in range(len(chunks))]
     store.add_documents(chunks, ids=ids, batch_size=len(chunks))
-    return jsonify(message="Dodano źródło."), 201
+    return jsonify(message="Source added."), 201
 
 
 def build_prompt(question, documents):
-    prefix = f"Pytanie: {question}\nFragmenty źródeł (JSON):\n"
+    prefix = f"Question: {question}\nSource excerpts (JSON):\n"
     budget = INPUT_TOKENS - INPUT_FRAMING_TOKENS - len(INSTRUCTIONS.encode("utf-8"))
     fragments = []
     sources = []
@@ -181,36 +181,36 @@ def ask():
     payload = request.get_json(silent=True)
     question = payload.get("question") if isinstance(payload, dict) else None
     if not isinstance(question, str) or not question.strip():
-        return error("Wpisz pytanie.")
+        return error("Enter a question.")
     try:
         question_size = len(question.encode("utf-16-le")) // 2
     except UnicodeEncodeError:
-        return error("Pytanie zawiera nieprawidłowe znaki.")
+        return error("The question contains invalid characters.")
     if question_size > QUESTION_CHARS:
-        return error(f"Pytanie może mieć maksymalnie {QUESTION_CHARS} znaków.", 413)
+        return error(f"The question must be {QUESTION_CHARS} characters or fewer.", 413)
     client = model_client()
     if client is None:
-        return error("Na serwerze brakuje klucza API modelu.", 503)
+        return error("The model API key is missing on the server.", 503)
     workspace = workspace_id()
     if not workspace:
-        return error("Dodaj PDF lub artykuł przed wysłaniem pytania.")
+        return error("Add a PDF or article before asking a question.")
     if not quota()[0]["remaining"]:
-        return error("Dzienny limit został wykorzystany. Odnowi się o północy.", 429)
+        return error("The daily quota has been used up. It resets at midnight (Warsaw time).", 429)
     question = question.strip()
     docs = vector_store().similarity_search(question, k=RETRIEVED_CHUNKS, filter=scope_filter(workspace))
     if not docs:
-        return error("Dodaj PDF lub artykuł przed wysłaniem pytania.")
+        return error("Add a PDF or article before asking a question.")
     prompt, sources = build_prompt(question, docs)
     if not sources:
-        return error("Pytanie i fragmenty źródeł przekraczają limit wejścia modelu.", 413)
+        return error("The question and source excerpts exceed the model's input limit.", 413)
     usage, accepted = quota(reserve=True)
     if not accepted:
-        return error("Dzienny limit został wykorzystany. Odnowi się o północy.", 429, **usage)
+        return error("The daily quota has been used up. It resets at midnight (Warsaw time).", 429, **usage)
     try:
         answer = generate_answer(client, prompt)
     except OpenAIError as exc:
         app.logger.warning("Model request failed (%s, HTTP %s)", type(exc).__name__, getattr(exc, "status_code", None))
-        return error("Model nie zwrócił odpowiedzi. Spróbuj ponownie później.", 502, **usage)
+        return error("The model did not return an answer. Try again later.", 502, **usage)
     if not answer:
-        return error("Model zwrócił pustą odpowiedź.", 502, **usage)
+        return error("The model returned an empty answer.", 502, **usage)
     return jsonify(answer=answer, sources=sources, **usage)

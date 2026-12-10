@@ -8,19 +8,19 @@ let sources = [];
 let asking = false;
 let adding = false;
 let quotaSequence = 0;
-const format = new Intl.NumberFormat("pl-PL");
+const format = new Intl.NumberFormat("en-US");
 
 async function request(path, options) {
   const response = await fetch(new URL(path, api), { cache: "no-store", ...options });
   const result = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(result.error ?? "Nie udało się wykonać żądania.");
+  if (!response.ok) throw new Error(result.error ?? "The request could not be completed.");
   return result;
 }
 
 function updateControls() {
   const questionSize = question.value.length;
   const questionLimit = settings?.limits.questionChars;
-  $("question-count").textContent = questionLimit ? `${format.format(questionSize)} / ${format.format(questionLimit)} znaków` : "";
+  $("question-count").textContent = questionLimit ? `${format.format(questionSize)} / ${format.format(questionLimit)} characters` : "";
   $("ask").disabled = asking || !settings?.configured || !settings.remaining ||
     !sources.length || !question.value.trim() || questionSize > questionLimit;
   $("add-pdf").disabled = adding || !settings || !pdf.files.length;
@@ -40,13 +40,13 @@ async function refreshQuota() {
     $("remaining").textContent = settings.remaining;
     $("daily-limit").textContent = settings.limit;
     $("quota-note").textContent = settings.configured
-      ? "Wspólny limit odnawia się o północy."
-      : "Model jest chwilowo niedostępny.";
+      ? "Shared quota resets at midnight (Warsaw time)."
+      : "The model is temporarily unavailable.";
     const pdfSize = format.format(limits.pdfBytes / (1024 * 1024));
-    $("source-limits").textContent = `PDF do ${pdfSize} MB. Do ${format.format(limits.sourceTextChars)} znaków na źródło.`;
+    $("source-limits").textContent = `PDFs up to ${pdfSize} MB. Up to ${format.format(limits.sourceTextChars)} characters per source.`;
     updateControls();
   } catch {
-    if (sequence === quotaSequence) $("quota-note").textContent = "Brak aktualnych danych o limicie.";
+    if (sequence === quotaSequence) $("quota-note").textContent = "Could not refresh the quota.";
   }
 }
 
@@ -66,7 +66,7 @@ function renderSources(container, items) {
     } else {
       item.append(source.title);
     }
-    if (source.page && source.number) item.append(`, s. ${source.page}`);
+    if (source.page && source.number) item.append(`, p. ${source.page}`);
     container.append(item);
   }
 }
@@ -89,16 +89,16 @@ async function addSource(event, field, value) {
   if (adding || !settings || !value) return;
   if (field === "pdf" && value.size > settings.limits.pdfBytes) {
     const limit = format.format(settings.limits.pdfBytes / (1024 * 1024));
-    showStatus("source-status", `PDF może mieć maksymalnie ${limit} MB.`, true);
+    showStatus("source-status", `The PDF must be ${limit} MB or smaller.`, true);
     return;
   }
   if (field === "url" && value.length > settings.limits.urlChars) {
-    showStatus("source-status", "Adres jest zbyt długi.", true);
+    showStatus("source-status", "The URL is too long.", true);
     return;
   }
   adding = true;
   updateControls();
-  showStatus("source-status", "Dodawanie źródła…");
+  showStatus("source-status", "Adding source…");
   try {
     const body = new FormData();
     body.append(field, value);
@@ -121,7 +121,7 @@ $("question-form").addEventListener("submit", async (event) => {
   if ($("ask").disabled) return;
   asking = true;
   updateControls();
-  showStatus("answer", "Oczekiwanie na odpowiedź…");
+  showStatus("answer", "Waiting for an answer…");
   renderSources($("citations"), []);
   try {
     const result = await request("ask", {

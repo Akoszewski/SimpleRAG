@@ -1,5 +1,5 @@
 [Unit]
-Description=Czytelnia RAG API
+Description=SimpleRAG API
 After=network-online.target docker.service
 Wants=network-online.target
 
