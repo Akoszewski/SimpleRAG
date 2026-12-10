@@ -1,0 +1,25 @@
+[Unit]
+Description=Czytelnia RAG API
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+WorkingDirectory=/var/www/rag/backend
+StateDirectory=rag
+Environment=RAG_DATA_DIR=/var/lib/rag
+Environment=RAG_SECURE_COOKIE=1
+Environment=HF_HUB_DISABLE_XET=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+EnvironmentFile=-/etc/rag.env
+ExecStart=/var/www/rag/backend/.venv/bin/gunicorn app:app --bind 127.0.0.1:8131 --workers 2 --threads 3 --timeout 80 --no-control-socket
+Restart=on-failure
+TimeoutStopSec=45
+PrivateTmp=yes
+ProtectHome=yes
+NoNewPrivileges=yes
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
