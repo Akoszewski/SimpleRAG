@@ -10,29 +10,27 @@ import urllib3
 from langchain_core.documents import Document
 from pypdf import PdfReader
 
-PDF_LIMIT = 10 * 1024 * 1024
-HTML_LIMIT = 2 * 1024 * 1024
-TEXT_LIMIT = 300_000
+from limits import ARTICLE_HTML_BYTES, PDF_BYTES, PDF_PAGES, SOURCE_TEXT_CHARS, URL_CHARS
 
 
 def pdf_documents(upload):
-    raw = upload.read(PDF_LIMIT + 1)
-    if len(raw) > PDF_LIMIT:
-        raise ValueError("PDF może mieć maksymalnie 10 MB.")
+    raw = upload.read(PDF_BYTES + 1)
+    if len(raw) > PDF_BYTES:
+        raise ValueError(f"PDF może mieć maksymalnie {PDF_BYTES / (1024 * 1024):g} MB.")
     if not raw.startswith(b"%PDF-"):
         raise ValueError("Wybierz prawidłowy plik PDF.")
     try:
         reader = PdfReader(io.BytesIO(raw))
-        if reader.is_encrypted or len(reader.pages) > 200:
-            raise ValueError("PDF musi być odblokowany i mieć maksymalnie 200 stron.")
+        if reader.is_encrypted or len(reader.pages) > PDF_PAGES:
+            raise ValueError(f"PDF musi być odblokowany i mieć maksymalnie {PDF_PAGES} stron.")
         title = re.split(r"[/\\]", upload.filename)[-1][:200]
         documents = []
         size = 0
         for number, page in enumerate(reader.pages, 1):
             content = (page.extract_text() or "").strip()
             size += len(content)
-            if size > TEXT_LIMIT:
-                raise ValueError("PDF zawiera zbyt dużo tekstu.")
+            if size > SOURCE_TEXT_CHARS:
+                raise ValueError(f"PDF może zawierać maksymalnie {SOURCE_TEXT_CHARS} znaków tekstu.")
             if content:
                 documents.append(Document(page_content=content, metadata={"title": title, "page": number}))
     except ValueError:
@@ -89,7 +87,7 @@ def fetch_article(url):
             )
             if response.status in (301, 302, 303, 307, 308) and response.headers.get("Location"):
                 url = urljoin(url, response.headers["Location"])
-                if len(url) > 2048:
+                if len(url) > URL_CHARS:
                     raise ValueError("Adres przekierowania jest zbyt długi.")
                 continue
             content_type = response.headers.get("Content-Type", "").split(";")[0].lower()
@@ -100,7 +98,7 @@ def fetch_article(url):
             body = bytearray()
             for chunk in response.stream(8192, decode_content=False):
                 body.extend(chunk)
-                if len(body) > HTML_LIMIT or time.monotonic() > deadline:
+                if len(body) > ARTICLE_HTML_BYTES or time.monotonic() > deadline:
                     raise ValueError("Artykuł jest zbyt duży lub pobiera się zbyt długo.")
             return url, bytes(body)
         finally:
@@ -116,8 +114,8 @@ def article_documents(url):
         raise ValueError("Nie udało się pobrać artykułu z tego adresu.") from exc
     if not article or not article.text or not article.text.strip():
         raise ValueError("Nie udało się wyodrębnić treści artykułu.")
-    if len(article.text) > TEXT_LIMIT:
-        raise ValueError("Artykuł zawiera zbyt dużo tekstu.")
+    if len(article.text) > SOURCE_TEXT_CHARS:
+        raise ValueError(f"Artykuł może zawierać maksymalnie {SOURCE_TEXT_CHARS} znaków tekstu.")
     return [Document(
         page_content=article.text,
         metadata={"title": (article.title or urlsplit(final_url).hostname)[:200], "url": final_url},

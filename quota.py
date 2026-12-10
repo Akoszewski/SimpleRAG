@@ -5,7 +5,7 @@ from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-LIMIT = 100
+from limits import DAILY_REQUESTS
 WARSAW = ZoneInfo("Europe/Warsaw")
 
 
@@ -19,11 +19,11 @@ def quota(*, reserve=False):
         day = datetime.now(WARSAW).date().isoformat()
         row = db.execute("SELECT used FROM usage WHERE day = ?", (day,)).fetchone()
         used = row[0] if row else 0
-        accepted = not reserve or used < LIMIT
+        accepted = not reserve or used < DAILY_REQUESTS
         if reserve and accepted:
             used += 1
             db.execute("""
                 INSERT INTO usage(day, used) VALUES (?, ?)
                 ON CONFLICT(day) DO UPDATE SET used = excluded.used
             """, (day, used))
-    return {"remaining": LIMIT - used, "limit": LIMIT}, accepted
+    return {"remaining": max(0, DAILY_REQUESTS - used), "limit": DAILY_REQUESTS}, accepted

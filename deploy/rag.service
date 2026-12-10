@@ -13,6 +13,7 @@ Environment=RAG_SECURE_COOKIE=1
 Environment=HF_HUB_DISABLE_XET=1
 Environment=PYTHONDONTWRITEBYTECODE=1
 EnvironmentFile=-/etc/rag.env
+LoadCredential=proxy-api-key:/var/www/llm-command-proxy/Keys/OpenaiKey1.txt
 ExecStart=/var/www/rag/backend/.venv/bin/gunicorn app:app --bind 127.0.0.1:8131 --workers 2 --threads 3 --timeout 80 --no-control-socket
 Restart=on-failure
 TimeoutStopSec=45

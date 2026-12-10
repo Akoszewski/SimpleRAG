@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Czytelnia</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Czytelnia</h1>
+      <p class="quota">Pozostało <strong id="remaining">–</strong> z <span id="daily-limit">–</span> zapytań<br>
+        <small id="quota-note">Wspólny limit odnawia się o północy.</small>
+      </p>
+    </header>
+
+    <form id="question-form">
+      <label class="section-title" for="question">Pytanie</label>
+      <textarea id="question" rows="4" required disabled placeholder="Zadaj pytanie do dodanych źródeł"></textarea>
+      <div class="form-footer">
+        <small id="question-count"></small>
+        <button id="ask" disabled>Zapytaj</button>
+      </div>
+    </form>
+
+    <section aria-labelledby="sources-heading">
+      <h2 id="sources-heading">Źródła</h2>
+      <form id="pdf-form" class="source-form">
+        <label for="pdf">Plik PDF</label>
+        <input id="pdf" type="file" accept=".pdf,application/pdf" required>
+        <button id="add-pdf" disabled>Dodaj PDF</button>
+      </form>
+      <form id="url-form" class="source-form">
+        <label for="url">Adres artykułu</label>
+        <input id="url" type="url" placeholder="https://…" required>
+        <button id="add-url" disabled>Dodaj link</button>
+      </form>
+      <small id="source-limits"></small>
+      <p id="source-status" role="status" hidden></p>
+      <ul id="sources" hidden></ul>
+    </section>
+
+    <section aria-labelledby="answer-heading">
+      <h2 id="answer-heading">Odpowiedź</h2>
+      <p id="answer" role="status">Odpowiedź pojawi się tutaj.</p>
+      <ul id="citations" hidden></ul>
+    </section>
+  </main>
+</body>
+</html>
