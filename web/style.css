@@ -10,14 +10,14 @@
 body { margin: 0; }
 main { width: min(100% - 36px, 760px); margin: 46px auto 60px; }
 header {
-  display: flex; justify-content: space-between; align-items: center; gap: 20px;
-  background: var(--ink); color: white; padding: 22px 24px;
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 13px), calc(100% - 13px) 100%, 0 100%);
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 18px;
 }
-h1 { margin: 0; font-size: clamp(1.9rem, 5vw, 2.85rem); font-weight: 900; letter-spacing: -.065em; line-height: 1; }
-.quota { text-align: right; margin: 0; font-size: .8rem; }
+h1 {
+  margin: 0; color: var(--ink);
+  font-size: clamp(1.8rem, 5vw, 2.85rem); font-weight: 900; letter-spacing: -.065em; line-height: 1;
+}
+.quota { justify-self: end; text-align: right; margin: 0; font-size: .8rem; }
 .quota strong { font: 800 1.1rem ui-monospace, monospace; }
-.quota small { color: #c4c4c4; }
 small { color: var(--muted); }
 section, #question-form { border-top: 3px solid var(--ink); padding-top: 15px; margin-top: 24px; }
 h2, .section-title { display: block; font-size: 1rem; font-weight: 850; margin: 0 0 10px; }
@@ -43,8 +43,7 @@ a { color: inherit; }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 @media (max-width: 480px) {
   main { margin-top: 27px; }
-  header { flex-wrap: wrap; gap: 10px; padding: 16px; }
-  .quota { text-align: left; }
+  header { gap: 12px; }
   .source-form { grid-template-columns: minmax(0, 1fr) 94px; }
   .source-form label { grid-column: 1 / -1; }
 }
