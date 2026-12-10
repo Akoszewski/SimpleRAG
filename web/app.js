@@ -3,6 +3,9 @@ const $ = (id) => document.getElementById(id);
 const question = $("question");
 const pdf = $("pdf");
 const url = $("url");
+const chunkSize = $("chunk-size");
+const chunkOverlap = $("chunk-overlap");
+const chunkReset = $("chunk-reset");
 let settings;
 let sources = [];
 let asking = false;
@@ -27,12 +30,30 @@ function updateControls() {
   $("add-url").disabled = adding || !settings || !url.value.trim();
 }
 
+function updateOverlapLimit() {
+  const { chunkOverlap: bounds, maxOverlapDivisor } = settings.chunking;
+  chunkOverlap.max = Math.min(bounds.max, Math.floor(chunkSize.valueAsNumber / maxOverlapDivisor));
+}
+
+function resetChunking() {
+  for (const [field, bounds] of [[chunkSize, settings.chunking.chunkSize], [chunkOverlap, settings.chunking.chunkOverlap]]) {
+    field.min = bounds.min;
+    field.max = bounds.max;
+    field.value = bounds.default;
+    field.disabled = false;
+  }
+  updateOverlapLimit();
+  chunkReset.disabled = false;
+}
+
 async function refreshQuota() {
   const sequence = ++quotaSequence;
   try {
     const current = await request("quota");
     if (sequence !== quotaSequence) return;
+    const initializeChunking = !settings?.chunking && current.chunking;
     settings = current;
+    if (initializeChunking) resetChunking();
     const { limits } = settings;
     question.maxLength = limits.questionChars;
     question.disabled = false;
@@ -87,6 +108,7 @@ function showStatus(id, message, error = false) {
 async function addSource(event, field, value) {
   event.preventDefault();
   if (adding || !settings || !value) return;
+  if (!chunkSize.reportValidity() || !chunkOverlap.reportValidity()) return;
   if (field === "pdf" && value.size > settings.limits.pdfBytes) {
     const limit = format.format(settings.limits.pdfBytes / (1024 * 1024));
     showStatus("source-status", `The PDF must be ${limit} MB or smaller.`, true);
@@ -102,6 +124,10 @@ async function addSource(event, field, value) {
   try {
     const body = new FormData();
     body.append(field, value);
+    if (!chunkSize.disabled) {
+      body.append("chunkSize", chunkSize.value);
+      body.append("chunkOverlap", chunkOverlap.value);
+    }
     const result = await request("sources", { method: "POST", body });
     await refreshSources();
     event.target.reset();
@@ -141,6 +167,8 @@ $("question-form").addEventListener("submit", async (event) => {
 });
 
 question.addEventListener("input", updateControls);
+chunkSize.addEventListener("input", updateOverlapLimit);
+chunkReset.addEventListener("click", resetChunking);
 pdf.addEventListener("change", updateControls);
 url.addEventListener("input", updateControls);
 window.addEventListener("focus", refreshQuota);

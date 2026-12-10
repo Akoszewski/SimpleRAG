@@ -30,6 +30,16 @@ button:disabled { cursor: default; opacity: .55; }
 #ask { background: var(--ink); color: white; min-width: 94px; }
 #ask:hover:not(:disabled) { background: #353535; }
 #question-count { font-family: ui-monospace, monospace; }
+.chunking {
+  display: flex; flex-wrap: wrap; align-items: end; gap: 8px 14px; padding-bottom: 12px;
+  margin-bottom: 12px; border-bottom: 1px solid var(--line); font-size: .85rem;
+}
+.chunking label { display: grid; gap: 3px; font-weight: 650; }
+.chunking input {
+  width: 7em; min-height: 34px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 0;
+  background: white; font-family: ui-monospace, monospace;
+}
+#chunk-reset { min-height: 34px; }
 .form-footer { display: flex; justify-content: space-between; align-items: center; margin-top: 7px; }
 .source-form { display: grid; grid-template-columns: 105px minmax(0, 1fr) 100px; gap: 8px; align-items: center; margin-bottom: 8px; }
 .source-form label, .source-form button, input[type="file"] { font-size: .85rem; }

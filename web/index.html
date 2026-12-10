@@ -28,6 +28,15 @@
 
     <section aria-labelledby="sources-heading">
       <h2 id="sources-heading">Sources</h2>
+      <div class="chunking" role="group" aria-label="Chunking settings for new sources">
+        <label title="Maximum characters per chunk for new sources">
+          Chunk size <input id="chunk-size" type="number" step="1" required disabled>
+        </label>
+        <label title="Maximum characters shared by adjacent chunks">
+          Overlap <input id="chunk-overlap" type="number" step="1" required disabled>
+        </label>
+        <button id="chunk-reset" type="button" disabled>Reset defaults</button>
+      </div>
       <form id="pdf-form" class="source-form">
         <label for="pdf">PDF file</label>
         <input id="pdf" type="file" accept=".pdf,application/pdf" required>

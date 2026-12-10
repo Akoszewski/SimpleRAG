@@ -17,6 +17,7 @@ from werkzeug.exceptions import HTTPException
 
 from ingest import article_documents, pdf_documents
 from limits import (
+    CHUNK_OVERLAP, CHUNK_SIZE, MAX_OVERLAP_DIVISOR,
     INPUT_FRAMING_TOKENS, INPUT_TOKENS, PDF_BYTES, QUESTION_BODY_BYTES, QUESTION_CHARS,
     RETRIEVED_CHUNKS, SOURCE_BODY_BYTES, SOURCES_PER_WORKSPACE, SOURCE_TEXT_CHARS, URL_CHARS,
 )
@@ -101,6 +102,8 @@ def internal_error(exc):
 def get_quota():
     return jsonify(
         **quota()[0], model=MODEL, configured=model_client() is not None,
+        chunking={"chunkSize": CHUNK_SIZE, "chunkOverlap": CHUNK_OVERLAP,
+                  "maxOverlapDivisor": MAX_OVERLAP_DIVISOR},
         limits={"questionChars": QUESTION_CHARS, "pdfBytes": PDF_BYTES,
                 "sourceTextChars": SOURCE_TEXT_CHARS, "urlChars": URL_CHARS},
     )
@@ -137,6 +140,16 @@ def add_source():
     if bool(upload) == bool(url) or len(url) > URL_CHARS:
         return error("Choose one PDF or enter an article URL.")
     try:
+        chunk_size = int(request.form.get("chunkSize", CHUNK_SIZE["default"]))
+        chunk_overlap = int(request.form.get("chunkOverlap", CHUNK_OVERLAP["default"]))
+    except ValueError:
+        return error("Chunk size and overlap must be whole numbers.")
+    if not CHUNK_SIZE["min"] <= chunk_size <= CHUNK_SIZE["max"]:
+        return error(f"Chunk size must be {CHUNK_SIZE['min']}–{CHUNK_SIZE['max']} characters.")
+    max_overlap = min(CHUNK_OVERLAP["max"], chunk_size // MAX_OVERLAP_DIVISOR)
+    if not CHUNK_OVERLAP["min"] <= chunk_overlap <= max_overlap:
+        return error(f"Overlap must be {CHUNK_OVERLAP['min']}–{max_overlap} characters for this chunk size.")
+    try:
         documents = pdf_documents(upload) if upload else article_documents(url)
     except ValueError as exc:
         return error(str(exc))
@@ -151,7 +164,9 @@ def add_source():
     count = store.client.count(COLLECTION, count_filter=scope_filter(workspace, first=True))
     if count.count >= SOURCES_PER_WORKSPACE:
         return error(f"You can add up to {SOURCES_PER_WORKSPACE} sources.", 409)
-    chunks = RecursiveCharacterTextSplitter(chunk_size=500, chunk_overlap=80).split_documents(documents)
+    chunks = RecursiveCharacterTextSplitter(
+        chunk_size=chunk_size, chunk_overlap=chunk_overlap,
+    ).split_documents(documents)
     for index, chunk in enumerate(chunks):
         chunk.metadata.update(workspace=workspace, source_id=source_id, first=index == 0)
     ids = [str(uuid.uuid5(uuid.UUID(source_id), str(index))) for index in range(len(chunks))]
