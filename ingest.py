@@ -123,9 +123,11 @@ def article_documents(url):
         raise ValueError("Could not download the article from this URL.") from exc
     if not article or not article.text or not article.text.strip():
         raise ValueError("Could not extract the article text.")
-    if len(article.text) > SOURCE_TEXT_CHARS:
-        raise ValueError(f"The article can contain up to {SOURCE_TEXT_CHARS} characters of text.")
     return [Document(
-        page_content=article.text,
-        metadata={"title": (article.title or urlsplit(final_url).hostname)[:200], "url": final_url},
+        page_content=article.text[:SOURCE_TEXT_CHARS],
+        metadata={
+            "title": (article.title or urlsplit(final_url).hostname)[:200],
+            "url": final_url,
+            "truncated": len(article.text) > SOURCE_TEXT_CHARS,
+        },
     )]

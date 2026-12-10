@@ -156,6 +156,8 @@ def add_source():
         chunk.metadata.update(workspace=workspace, source_id=source_id, first=index == 0)
     ids = [str(uuid.uuid5(uuid.UUID(source_id), str(index))) for index in range(len(chunks))]
     store.add_documents(chunks, ids=ids, batch_size=len(chunks))
+    if documents[0].metadata.get("truncated"):
+        return jsonify(message=f"Article added. Only the first {SOURCE_TEXT_CHARS:,} characters were indexed."), 201
     return jsonify(message="Source added."), 201
 
 
