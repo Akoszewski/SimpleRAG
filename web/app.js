@@ -195,6 +195,7 @@ $("question-form").addEventListener("submit", async (event) => {
   asking = true;
   updateControls();
   showStatus("answer", "Waiting for an answer…");
+  $("citations-heading").hidden = true;
   renderSources($("citations"), []);
   try {
     const result = await request("ask", {
@@ -203,7 +204,12 @@ $("question-form").addEventListener("submit", async (event) => {
       body: JSON.stringify({ question: question.value }),
     });
     showStatus("answer", result.answer);
-    renderSources($("citations"), result.sources.filter(({ number }) => result.answer.includes(`[${number}]`)));
+    const cited = result.sources.filter(({ number }) => result.answer.includes(`[${number}]`));
+    const excerpts = cited.length ? cited : result.sources;
+    const heading = $("citations-heading");
+    heading.textContent = cited.length ? "Cited excerpts" : "Retrieved excerpts";
+    heading.hidden = !excerpts.length;
+    renderSources($("citations"), excerpts);
   } catch (error) {
     showStatus("answer", error.message, true);
   } finally {
