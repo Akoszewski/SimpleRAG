@@ -55,6 +55,7 @@ button:disabled { cursor: default; opacity: .55; }
 input[type="file"] { min-width: 0; width: 100%; }
 #answer { white-space: pre-wrap; overflow-wrap: anywhere; min-height: 3em; margin: 0; }
 #source-status { margin: 7px 0 0; }
+.remove-source { margin: 3px 0 3px 6px; padding: 3px 8px; font-size: .85rem; }
 ul { padding-left: 20px; }
 li { overflow-wrap: anywhere; }
 a { color: inherit; }

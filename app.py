@@ -191,6 +191,23 @@ def add_source():
     return jsonify(message="Source added."), 201
 
 
+@app.delete("/api/sources/<source_id>")
+def delete_source(source_id):
+    workspace = workspace_id()
+    if not workspace:
+        return error("Refresh the page to start a session.")
+    try:
+        source_id = uuid.UUID(source_id).hex
+    except ValueError:
+        return error("Invalid source ID.")
+    vector_store().client.delete(
+        COLLECTION,
+        points_selector=scope_filter(workspace, source_id=source_id),
+        wait=True,
+    )
+    return "", 204
+
+
 def build_prompt(question, documents):
     prefix = f"Question: {question}\nSource excerpts (JSON):\n"
     budget = INPUT_TOKENS - INPUT_FRAMING_TOKENS - len(INSTRUCTIONS.encode("utf-8"))

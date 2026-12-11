@@ -11,6 +11,7 @@ let settings;
 let sources = [];
 let asking = false;
 let adding = false;
+let removing = false;
 let quotaSequence = 0;
 const format = new Intl.NumberFormat("en-US");
 
@@ -24,17 +25,21 @@ async function request(path, options) {
 function updateControls() {
   const questionSize = question.value.length;
   const questionLimit = settings?.limits.questionChars;
+  const sourceBusy = adding || removing;
   $("question-count").textContent = questionLimit ? `${format.format(questionSize)} / ${format.format(questionLimit)} characters` : "";
-  $("ask").disabled = asking || !settings?.configured || !settings.remaining ||
+  $("ask").disabled = asking || removing || !settings?.configured || !settings.remaining ||
     !sources.length || !question.value.trim() || questionSize > questionLimit;
-  $("add-pdf").disabled = adding || !settings || !pdf.files.length;
-  $("add-url").disabled = adding || !settings || !url.value.trim();
+  $("add-pdf").disabled = sourceBusy || !settings || !pdf.files.length;
+  $("add-url").disabled = sourceBusy || !settings || !url.value.trim();
   $("preview-pdf").disabled = $("add-pdf").disabled;
   $("preview-url").disabled = $("add-url").disabled;
   for (const control of [splitMethod, chunkSize, chunkOverlap, chunkReset]) {
-    control.disabled = adding || !settings?.chunking;
+    control.disabled = sourceBusy || !settings?.chunking;
   }
-  pdf.disabled = url.disabled = adding;
+  pdf.disabled = url.disabled = sourceBusy;
+  for (const button of $("sources").querySelectorAll("button")) {
+    button.disabled = sourceBusy || asking;
+  }
 }
 
 function updateOverlapLimit() {
@@ -96,6 +101,15 @@ function renderSources(container, items) {
     } else {
       item.append(source.title);
     }
+    if (source.id) {
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "remove-source";
+      remove.textContent = "Remove";
+      remove.setAttribute("aria-label", `Remove ${source.title}`);
+      remove.addEventListener("click", () => removeSource(source));
+      item.append(" ", remove);
+    }
     if (source.page && source.number) item.append(`, p. ${source.page}`);
     if (source.text) {
       const excerpt = document.createElement("blockquote");
@@ -118,6 +132,29 @@ function showStatus(id, message, error = false) {
   element.hidden = !message;
   element.classList.toggle("error", error);
   element.textContent = message;
+}
+
+async function removeSource(source) {
+  if (adding || removing || asking) return;
+  removing = true;
+  updateControls();
+  showStatus("source-status", "Removing source…");
+  try {
+    await request(`sources/${encodeURIComponent(source.id)}`, { method: "DELETE" });
+    sources = sources.filter(({ id }) => id !== source.id);
+    renderSources($("sources"), sources);
+    try {
+      await refreshSources();
+      showStatus("source-status", `Removed “${source.title}”.`);
+    } catch {
+      showStatus("source-status", `Removed “${source.title}”, but could not refresh the source list.`, true);
+    }
+  } catch (error) {
+    showStatus("source-status", `Could not remove “${source.title}”. ${error.message}`, true);
+  } finally {
+    removing = false;
+    updateControls();
+  }
 }
 
 function renderPreview(result) {
@@ -145,7 +182,7 @@ function renderPreview(result) {
 
 async function submitSource(event, field, value) {
   event.preventDefault();
-  if (adding || !settings || !value) return;
+  if (adding || removing || !settings || !value) return;
   if (!chunkSize.reportValidity() || !chunkOverlap.reportValidity()) return;
   if (field === "pdf" && value.size > settings.limits.pdfBytes) {
     const limit = format.format(settings.limits.pdfBytes / (1024 * 1024));
