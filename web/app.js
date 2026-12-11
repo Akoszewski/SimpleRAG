@@ -97,6 +97,12 @@ function renderSources(container, items) {
       item.append(source.title);
     }
     if (source.page && source.number) item.append(`, p. ${source.page}`);
+    if (source.text) {
+      const excerpt = document.createElement("blockquote");
+      excerpt.className = "source-excerpt";
+      excerpt.textContent = source.text;
+      item.append(excerpt);
+    }
     container.append(item);
   }
 }
