@@ -112,6 +112,11 @@ function renderSources(container, items, citedNumbers = null) {
     }
     if (source.page && source.number) item.append(`, p. ${source.page}`);
     if (citedNumbers && source.number) {
+      if (typeof source.score === "number") {
+        const score = document.createElement("small");
+        score.textContent = ` — Cosine score: ${source.score.toFixed(4)}`;
+        item.append(score);
+      }
       const cited = citedNumbers.has(source.number);
       const status = document.createElement("small");
       status.textContent = cited ? " — Cited in answer" : " — Additional context";
