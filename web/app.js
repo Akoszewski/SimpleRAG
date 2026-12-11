@@ -88,57 +88,70 @@ async function refreshQuota() {
 function renderSources(container, items, citedNumbers = null) {
   container.replaceChildren();
   container.hidden = !items.length;
+  container.classList.toggle("excerpt-cards", citedNumbers !== null);
   for (const source of items) {
     const item = document.createElement("li");
-    if (source.number) item.append(`[${source.number}] `);
-    if (source.url) {
-      const link = document.createElement("a");
-      link.href = source.url;
-      link.target = "_blank";
-      link.rel = "noreferrer";
-      link.textContent = source.title;
-      item.append(link);
-    } else {
-      item.append(source.title);
-    }
-    if (source.id) {
-      const remove = document.createElement("button");
-      remove.type = "button";
-      remove.className = "remove-source";
-      remove.textContent = "Remove";
-      remove.setAttribute("aria-label", `Remove ${source.title}`);
-      remove.addEventListener("click", () => removeSource(source));
-      item.append(" ", remove);
-    }
-    if (source.page && source.number) item.append(`, p. ${source.page}`);
-    if (citedNumbers && source.number) {
-      if (typeof source.score === "number") {
-        const score = document.createElement("small");
-        score.textContent = ` — Cosine score: ${source.score.toFixed(4)}`;
-        item.append(score);
-      }
+    if (citedNumbers !== null) {
       const cited = citedNumbers.has(source.number);
-      const status = document.createElement("small");
-      status.textContent = cited ? " — Cited in answer" : " — Additional context";
-      item.append(status);
-    }
-    if (source.text) {
-      if (citedNumbers) {
-        const details = document.createElement("details");
-        const summary = document.createElement("summary");
-        summary.textContent = "Show source excerpt";
-        details.append(summary);
-        const excerpt = document.createElement("blockquote");
-        excerpt.className = "source-excerpt";
-        excerpt.textContent = source.text;
-        details.append(excerpt);
-        item.append(details);
+      item.className = cited ? "excerpt-card excerpt-card--cited" : "excerpt-card";
+      const header = document.createElement("div");
+      header.className = "excerpt-card__header";
+      const number = document.createElement("strong");
+      number.className = "excerpt-card__number";
+      number.textContent = `[${source.number}]`;
+      const badge = document.createElement("span");
+      badge.className = cited ? "excerpt-card__badge excerpt-card__badge--cited" : "excerpt-card__badge";
+      badge.textContent = cited ? "Cited" : "Context";
+      header.append(number, badge);
+      if (typeof source.score === "number") {
+        const score = document.createElement("span");
+        score.className = "excerpt-card__score";
+        score.textContent = `Cosine score: ${source.score.toFixed(4)}`;
+        header.append(score);
+      }
+      item.append(header);
+      const title = document.createElement("div");
+      title.className = "excerpt-card__title";
+      if (source.url) {
+        const link = document.createElement("a");
+        link.href = source.url;
+        link.target = "_blank";
+        link.rel = "noreferrer";
+        link.textContent = source.title;
+        title.append(link);
       } else {
+        title.textContent = source.title;
+      }
+      if (source.page) title.append(` · p. ${source.page}`);
+      item.append(title);
+      if (source.text) {
         const excerpt = document.createElement("blockquote");
         excerpt.className = "source-excerpt";
         excerpt.textContent = source.text;
         item.append(excerpt);
       }
+    } else {
+      if (source.number) item.append(`[${source.number}] `);
+      if (source.url) {
+        const link = document.createElement("a");
+        link.href = source.url;
+        link.target = "_blank";
+        link.rel = "noreferrer";
+        link.textContent = source.title;
+        item.append(link);
+      } else {
+        item.append(source.title);
+      }
+      if (source.id) {
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "remove-source";
+        remove.textContent = "Remove";
+        remove.setAttribute("aria-label", `Remove ${source.title}`);
+        remove.addEventListener("click", () => removeSource(source));
+        item.append(" ", remove);
+      }
+      if (source.page && source.number) item.append(`, p. ${source.page}`);
     }
     container.append(item);
   }
