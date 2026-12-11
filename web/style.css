@@ -65,3 +65,7 @@ a { color: inherit; }
   header { gap: 12px; }
   .source-form { grid-template-columns: minmax(0, 1fr); }
 }
+
+#citations { margin-top: 18px; padding-left: 24px; }
+#citations li { margin-bottom: 14px; }
+.source-excerpt { margin: 6px 0 0; padding: 10px 12px; border-left: 3px solid var(--line); background: white; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .9rem; }
