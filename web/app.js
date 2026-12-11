@@ -85,7 +85,7 @@ async function refreshQuota() {
   }
 }
 
-function renderSources(container, items) {
+function renderSources(container, items, citedNumbers = null) {
   container.replaceChildren();
   container.hidden = !items.length;
   for (const source of items) {
@@ -111,11 +111,29 @@ function renderSources(container, items) {
       item.append(" ", remove);
     }
     if (source.page && source.number) item.append(`, p. ${source.page}`);
+    if (citedNumbers && source.number) {
+      const cited = citedNumbers.has(source.number);
+      const status = document.createElement("small");
+      status.textContent = cited ? " — Cited in answer" : " — Additional context";
+      item.append(status);
+    }
     if (source.text) {
-      const excerpt = document.createElement("blockquote");
-      excerpt.className = "source-excerpt";
-      excerpt.textContent = source.text;
-      item.append(excerpt);
+      if (citedNumbers) {
+        const details = document.createElement("details");
+        const summary = document.createElement("summary");
+        summary.textContent = "Show source excerpt";
+        details.append(summary);
+        const excerpt = document.createElement("blockquote");
+        excerpt.className = "source-excerpt";
+        excerpt.textContent = source.text;
+        details.append(excerpt);
+        item.append(details);
+      } else {
+        const excerpt = document.createElement("blockquote");
+        excerpt.className = "source-excerpt";
+        excerpt.textContent = source.text;
+        item.append(excerpt);
+      }
     }
     container.append(item);
   }
@@ -241,12 +259,13 @@ $("question-form").addEventListener("submit", async (event) => {
       body: JSON.stringify({ question: question.value }),
     });
     showStatus("answer", result.answer);
-    const cited = result.sources.filter(({ number }) => result.answer.includes(`[${number}]`));
-    const excerpts = cited.length ? cited : result.sources;
+    const citedNumbers = new Set(result.sources
+      .filter(({ number }) => result.answer.includes(`[${number}]`))
+      .map(({ number }) => number));
     const heading = $("citations-heading");
-    heading.textContent = cited.length ? "Cited excerpts" : "Retrieved excerpts";
-    heading.hidden = !excerpts.length;
-    renderSources($("citations"), excerpts);
+    heading.textContent = "Source excerpts sent to the model";
+    heading.hidden = !result.sources.length;
+    renderSources($("citations"), result.sources, citedNumbers);
   } catch (error) {
     showStatus("answer", error.message, true);
   } finally {
