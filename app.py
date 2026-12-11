@@ -203,7 +203,7 @@ def build_prompt(question, documents):
         # One byte per token is a conservative bound for byte-level BPE.
         if len(candidate.encode("utf-8")) <= budget:
             fragments.append(fragment)
-            sources.append(source)
+            sources.append({**source, "text": doc.page_content})
     return prefix + json.dumps(fragments, ensure_ascii=False), sources
 
 
