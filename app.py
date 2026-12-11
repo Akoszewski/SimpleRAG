@@ -208,13 +208,13 @@ def delete_source(source_id):
     return "", 204
 
 
-def build_prompt(question, documents):
+def build_prompt(question, scored_documents):
     prefix = f"Question: {question}\nSource excerpts (JSON):\n"
     budget = INPUT_TOKENS - INPUT_FRAMING_TOKENS - len(INSTRUCTIONS.encode("utf-8"))
     fragments = []
     sources = []
-    for doc in documents:
-        source = {"number": len(sources) + 1, **source_details(doc.metadata)}
+    for doc, score in scored_documents:
+        source = {"number": len(sources) + 1, "score": score, **source_details(doc.metadata)}
         fragment = {"number": source["number"], "text": doc.page_content}
         candidate = prefix + json.dumps([*fragments, fragment], ensure_ascii=False)
         # One byte per token is a conservative bound for byte-level BPE.
@@ -246,7 +246,7 @@ def ask():
     if not quota()[0]["remaining"]:
         return error("The daily quota has been used up. It resets at midnight (Warsaw time).", 429)
     question = question.strip()
-    docs = vector_store().similarity_search(question, k=RETRIEVED_CHUNKS, filter=scope_filter(workspace))
+    docs = vector_store().similarity_search_with_score(question, k=RETRIEVED_CHUNKS, filter=scope_filter(workspace))
     if not docs:
         return error("Add a PDF or article before asking a question.")
     prompt, sources = build_prompt(question, docs)
